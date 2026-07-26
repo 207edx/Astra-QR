@@ -1,0 +1,2367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AstraQR – Offline Image, Text & Video Studio</title>
+  
+  <!-- Fonts & CDN Libraries -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- QRCode Generator & jsQR Reader -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(135deg, #e0c3fc 0%, #8ec5fc 50%, #e0c3fc 100%);
+      --glass-bg: rgba(255, 255, 255, 0.72);
+      --glass-bg-hover: rgba(255, 255, 255, 0.88);
+      --glass-border: rgba(255, 255, 255, 0.8);
+      --glass-shadow: 0 12px 40px -10px rgba(31, 38, 135, 0.12);
+      --text-main: #2d3748;
+      --text-muted: #718096;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --accent-light: rgba(99, 102, 241, 0.12);
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --card-radius: 20px;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
+      --glass-bg: rgba(30, 41, 59, 0.78);
+      --glass-bg-hover: rgba(30, 41, 59, 0.92);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --glass-shadow: 0 12px 40px -10px rgba(0, 0, 0, 0.5);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-light: rgba(99, 102, 241, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      transition: background-color 0.25s, border-color 0.25s, box-shadow 0.25s;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-gradient);
+      background-attachment: fixed;
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+
+    /* Ambient Background Blurs */
+    .bg-blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(90px);
+      z-index: -1;
+      opacity: 0.6;
+      pointer-events: none;
+    }
+    .blob-1 { top: -10%; left: -10%; width: 500px; height: 500px; background: #a855f7; }
+    .blob-2 { bottom: -10%; right: -10%; width: 600px; height: 600px; background: #3b82f6; }
+
+    /* Layout Containers */
+    .app-container {
+      width: 100%;
+      max-width: 1260px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* Glassmorphism Panel */
+    .glass-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      border-radius: var(--card-radius);
+      padding: 24px;
+    }
+
+    /* Header & Navigation */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #6366f1, #a855f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, #6366f1, #a855f7);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+      box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
+    }
+
+    nav {
+      display: flex;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.3);
+      padding: 6px;
+      border-radius: 16px;
+      border: 1px solid var(--glass-border);
+      overflow-x: auto;
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .nav-btn.active {
+      background: var(--glass-bg-hover);
+      color: var(--accent);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    }
+
+    .theme-toggle {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      color: var(--text-main);
+    }
+
+    /* Tab Content Views */
+    .tab-content {
+      display: none;
+      flex-direction: column;
+      gap: 24px;
+      animation: fadeIn 0.3s ease;
+    }
+    .tab-content.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Grid Layouts */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 24px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+    }
+
+    /* Upload Area */
+    .upload-zone {
+      border: 2px dashed var(--accent);
+      border-radius: 16px;
+      padding: 28px 20px;
+      text-align: center;
+      cursor: pointer;
+      background: var(--accent-light);
+      transition: all 0.2s;
+      position: relative;
+    }
+    .upload-zone:hover, .upload-zone.dragover {
+      background: rgba(99, 102, 241, 0.2);
+      transform: scale(1.01);
+    }
+    .upload-zone input[type="file"] {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    /* Preview Canvas Container */
+    .preview-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.03);
+      border-radius: 16px;
+      padding: 16px;
+      min-height: 200px;
+      position: relative;
+      overflow: hidden;
+    }
+    canvas {
+      max-width: 100%;
+      height: auto;
+      image-rendering: pixelated;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    /* Video Terminal Player & Controller Box */
+    .video-terminal-box {
+      background: #050811;
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 0 24px rgba(0,0,0,0.95);
+      border: 1px solid rgba(255,255,255,0.12);
+      overflow: hidden;
+      min-height: 350px;
+      position: relative;
+    }
+    #text-video-canvas {
+      background: #000;
+      border-radius: 8px;
+      max-width: 100%;
+      height: auto;
+    }
+
+    .recording-badge {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: rgba(239, 68, 68, 0.9);
+      color: white;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      display: none;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.6);
+      animation: pulse 1s infinite alternate;
+    }
+    @keyframes pulse { from { opacity: 0.7; } to { opacity: 1; } }
+
+    .video-controller-panel {
+      background: rgba(15, 23, 42, 0.88);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: white;
+    }
+    .video-seek-bar {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.2);
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Form Controls */
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .control-label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      color: var(--text-main);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+    select, input[type="text"], input[type="password"] {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255,255,255,0.5);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      outline: none;
+    }
+    [data-theme="dark"] select, 
+    [data-theme="dark"] input[type="text"],
+    [data-theme="dark"] input[type="password"] {
+      background: rgba(15, 23, 42, 0.6);
+    }
+
+    /* Buttons */
+    .btn {
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: none;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #6366f1, #4f46e5);
+      color: white;
+      box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+    }
+    .btn-primary:hover {
+      opacity: 0.95;
+      transform: translateY(-1px);
+    }
+    .btn-danger {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: white;
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.4);
+      border: 1px solid var(--glass-border);
+      color: var(--text-main);
+    }
+    .btn-secondary:hover {
+      background: var(--glass-bg-hover);
+    }
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Color Palette Swatches */
+    .palette-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+      max-height: 80px;
+      overflow-y: auto;
+    }
+    .palette-swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid rgba(0,0,0,0.15);
+    }
+
+    /* Stat Badges */
+    .stat-badge {
+      display: inline-flex;
+      flex-direction: column;
+      padding: 12px;
+      background: rgba(255,255,255,0.4);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      font-size: 0.8rem;
+    }
+    .stat-badge .val {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--accent);
+      font-family: var(--font-mono);
+    }
+
+    /* QR Player & Canvas */
+    .qr-display-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      background: white;
+      padding: 24px;
+      border-radius: 16px;
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
+    }
+    .qr-display-area svg, .qr-display-area img {
+      width: 240px;
+      height: 240px;
+      object-fit: contain;
+    }
+
+    /* Scanner Viewport */
+    .scanner-container {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      height: 300px;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #000;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #scanner-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .scanner-overlay {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 200px; height: 200px;
+      border: 2px dashed rgba(255, 255, 255, 0.8);
+      border-radius: 16px;
+      box-shadow: 0 0 0 4000px rgba(0, 0, 0, 0.4);
+      pointer-events: none;
+    }
+
+    /* Progress Checklist */
+    .progress-bar-bg {
+      width: 100%;
+      height: 10px;
+      background: rgba(0,0,0,0.1);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #6366f1, #10b981);
+      transition: width 0.3s;
+    }
+    .part-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+      gap: 8px;
+      max-height: 140px;
+      overflow-y: auto;
+      margin-top: 10px;
+    }
+    .part-chip {
+      padding: 6px;
+      text-align: center;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      background: rgba(0,0,0,0.05);
+      border: 1px solid var(--glass-border);
+    }
+    .part-chip.scanned {
+      background: var(--success);
+      color: white;
+    }
+
+    /* Toast Notifications */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 1000;
+    }
+    .toast {
+      padding: 12px 20px;
+      border-radius: 12px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+      font-weight: 600;
+      font-size: 0.9rem;
+      animation: slideIn 0.3s ease;
+    }
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    /* Fullscreen Modal */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100vw; height: 100vh;
+      background: rgba(0,0,0,0.85);
+      backdrop-filter: blur(10px);
+      z-index: 2000;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-content {
+      background: white;
+      padding: 30px;
+      border-radius: 24px;
+      max-width: 90vw;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    /* Responsive Adjustments */
+    @media (max-width: 640px) {
+      body { padding: 12px; }
+      .app-container { gap: 16px; }
+      header { justify-content: center; }
+      .brand { font-size: 1.3rem; }
+      .nav-btn { padding: 8px 12px; font-size: 0.8rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Ambient background elements -->
+  <div class="bg-blob blob-1"></div>
+  <div class="bg-blob blob-2"></div>
+
+  <div class="app-container">
+    
+    <!-- Top Header & Navigation -->
+    <header class="glass-card">
+      <div class="brand">
+        <div class="brand-icon">A</div>
+        AstraQR Studio
+      </div>
+      
+      <nav>
+        <button class="nav-btn active" onclick="switchTab('tab-encode')">
+          📤 Encode Image
+        </button>
+        <button class="nav-btn" onclick="switchTab('tab-scan')">
+          📥 Scan QR
+        </button>
+        <button class="nav-btn" onclick="switchTab('tab-imgtext')">
+          🖼️ Image to Text
+        </button>
+        <button class="nav-btn" onclick="switchTab('tab-mp4text')">
+          🎬 Detailed MP4 Text Player
+        </button>
+        <button class="nav-btn" onclick="switchTab('tab-dashboard')">
+          📊 Dashboard
+        </button>
+        <button class="nav-btn" onclick="switchTab('tab-history')">
+          📜 History
+        </button>
+        <button class="nav-btn" onclick="switchTab('tab-settings')">
+          ⚙️ Settings
+        </button>
+      </nav>
+
+      <button class="theme-toggle" onclick="toggleTheme()" title="Toggle Dark/Light Mode">
+        🌙
+      </button>
+    </header>
+
+    <!-- ================= TAB 1: ENCODE IMAGE ================= -->
+    <div id="tab-encode" class="tab-content active">
+      <div class="grid-2">
+        
+        <!-- Left Column: Controls & Input -->
+        <div class="glass-card">
+          <h2 style="margin-bottom: 16px; font-size: 1.2rem;">1. Select & Optimize Image</h2>
+          
+          <div class="upload-zone" id="drop-zone">
+            <input type="file" id="image-input" accept="image/*" onchange="handleFileSelect(event)">
+            <p style="font-size: 1.5rem; margin-bottom: 8px;">📷</p>
+            <p style="font-weight: 700;">Drag & Drop or Click to Upload</p>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Supports PNG, JPG, WebP, GIF, BMP (or Paste Ctrl+V)</p>
+          </div>
+
+          <div style="margin-top: 20px;">
+            <div class="control-group">
+              <div class="control-label">
+                <span>Target Resolution</span>
+                <span id="res-val">64 x 64 px</span>
+              </div>
+              <input type="range" id="res-slider" min="16" max="256" step="16" value="64" oninput="updateEncodeSettings()">
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">
+                <span>Color Palette Count</span>
+                <span id="color-val">16 Colors</span>
+              </div>
+              <input type="range" id="color-slider" min="2" max="64" step="2" value="16" oninput="updateEncodeSettings()">
+            </div>
+
+            <div class="control-group" style="flex-direction: row; align-items: center; justify-content: space-between;">
+              <span class="control-label" style="margin: 0;">Grayscale Mode</span>
+              <input type="checkbox" id="grayscale-check" onchange="updateEncodeSettings()" style="width: 20px; height: 20px; accent-color: var(--accent);">
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">Optional Title / Notes</div>
+              <input type="text" id="meta-title" placeholder="e.g. Secret Schematic #1" oninput="updateEncodeSettings()">
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">Optional Password (Encryption)</div>
+              <input type="password" id="encode-pass" placeholder="Leave empty for public" oninput="updateEncodeSettings()">
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Live Previews & Statistics -->
+        <div class="glass-card" style="display: flex; flex-direction: column; gap: 16px;">
+          <h2 style="font-size: 1.2rem;">2. Astra Format & Compression</h2>
+          
+          <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+            <div style="text-align: center;">
+              <div style="font-size: 0.75rem; font-weight: 700; margin-bottom: 4px;">Original</div>
+              <div class="preview-box" style="width: 140px; height: 140px;">
+                <canvas id="orig-canvas" width="64" height="64"></canvas>
+              </div>
+            </div>
+            <div style="text-align: center;">
+              <div style="font-size: 0.75rem; font-weight: 700; margin-bottom: 4px;">Optimized Astra Payload</div>
+              <div class="preview-box" style="width: 140px; height: 140px;">
+                <canvas id="opt-canvas" width="64" height="64"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-size: 0.8rem; font-weight: 700; margin-bottom: 4px;">Generated Palette Swatches</div>
+            <div id="palette-swatches" class="palette-container">
+              <span style="font-size: 0.8rem; color: var(--text-muted);">Upload an image to extract palette</span>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+            <div class="stat-badge">
+              <span>Original Size</span>
+              <span class="val" id="stat-orig-size">0 KB</span>
+            </div>
+            <div class="stat-badge">
+              <span>Astra Payload</span>
+              <span class="val" id="stat-astra-size">0 B</span>
+            </div>
+            <div class="stat-badge">
+              <span>Compression</span>
+              <span class="val" id="stat-ratio">0%</span>
+            </div>
+          </div>
+
+          <div class="btn-group" style="margin-top: auto;">
+            <button class="btn btn-primary" style="flex: 1;" onclick="generateQRCodes()">
+              ✨ Generate QR Code(s)
+            </button>
+            <button class="btn btn-secondary" onclick="exportAstraFile()">
+              💾 Export .astraimg
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Bottom Card: QR Code Studio -->
+      <div id="qr-studio-card" class="glass-card" style="display: none;">
+        <h2 style="font-size: 1.2rem; margin-bottom: 16px;">3. QR Transfer Studio</h2>
+        
+        <div class="grid-2">
+          <div class="qr-display-area">
+            <div id="qr-code-target"></div>
+            <div style="font-family: var(--font-mono); font-weight: 700; font-size: 0.9rem;" id="qr-counter">
+              Part 1 / 1
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; justify-content: center; gap: 16px;">
+            <div class="control-group">
+              <div class="control-label">Transfer Mode</div>
+              <select id="qr-mode-select" onchange="changeQRMode()">
+                <option value="animated">🔄 Animated Carousel Mode (Recommended for fast scan)</option>
+                <option value="single">🖼️ Multi/Single QR Grid View</option>
+              </select>
+            </div>
+
+            <div class="control-group" id="anim-speed-group">
+              <div class="control-label">
+                <span>Animation Speed</span>
+                <span id="speed-val">400 ms / frame</span>
+              </div>
+              <input type="range" id="anim-speed" min="150" max="1000" step="50" value="400" oninput="updateAnimSpeed()">
+            </div>
+
+            <div class="btn-group">
+              <button class="btn btn-secondary" id="btn-anim-play" onclick="toggleQRAnimation()">
+                ⏸️ Pause Cycle
+              </button>
+              <button class="btn btn-secondary" onclick="stepQR(-1)">⏮️ Prev</button>
+              <button class="btn btn-secondary" onclick="stepQR(1)">Next ⏭️</button>
+              <button class="btn btn-primary" onclick="openFullscreenQR()">📺 Fullscreen Present</button>
+            </div>
+
+            <div class="btn-group">
+              <button class="btn btn-secondary" onclick="downloadCurrentQR()">📥 Download Frame PNG</button>
+              <button class="btn btn-secondary" onclick="printQRSheet()">🖨️ Print Sheet</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ================= TAB 2: SCAN & RECONSTRUCT ================= -->
+    <div id="tab-scan" class="tab-content">
+      <div class="grid-2">
+        
+        <!-- Scanner Controls & Feed -->
+        <div class="glass-card">
+          <h2 style="font-size: 1.2rem; margin-bottom: 16px;">Camera QR Reader</h2>
+          
+          <div class="scanner-container">
+            <video id="scanner-video" playsinline></video>
+            <div class="scanner-overlay"></div>
+          </div>
+
+          <div style="margin-top: 16px;" class="btn-group">
+            <button class="btn btn-primary" style="flex: 1;" onclick="startCameraScanner()">
+              📹 Start Camera
+            </button>
+            <button class="btn btn-secondary" onclick="stopCameraScanner()">
+              ⏹️ Stop
+            </button>
+          </div>
+
+          <div style="margin-top: 16px; border-top: 1px solid var(--glass-border); padding-top: 16px;">
+            <div class="control-label" style="margin-bottom: 8px;">Or Upload QR Image Files / .astraimg</div>
+            <input type="file" id="qr-file-input" accept="image/*,.astraimg" multiple onchange="handleQRFiles(event)">
+          </div>
+        </div>
+
+        <!-- Scan Progress & Reconstruction Result -->
+        <div class="glass-card" style="display: flex; flex-direction: column; gap: 16px;">
+          <h2 style="font-size: 1.2rem;">Scan Progress & Assembly</h2>
+          
+          <div>
+            <div style="display: flex; justify-content: space-between; font-weight: 700; font-size: 0.9rem; margin-bottom: 6px;">
+              <span id="scan-status-text">Waiting for Astra QR codes...</span>
+              <span id="scan-progress-percent">0%</span>
+            </div>
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill" id="scan-progress-bar"></div>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-size: 0.8rem; font-weight: 700; margin-bottom: 4px;">Collected Parts Buffer</div>
+            <div class="part-grid" id="part-grid-container">
+              <!-- Part chips injected dynamically -->
+            </div>
+          </div>
+
+          <!-- Reconstructed Image Output Card -->
+          <div id="reconstructed-output" style="display: none; background: rgba(16, 185, 129, 0.1); border: 1px solid var(--success); border-radius: 16px; padding: 16px; margin-top: auto;">
+            <div style="font-weight: 800; color: var(--success); font-size: 1rem; margin-bottom: 8px;">
+              🎉 Image Reconstructed Successfully!
+            </div>
+            
+            <div style="display: flex; gap: 16px; align-items: center; margin-bottom: 12px;">
+              <div class="preview-box" style="width: 120px; height: 120px; min-height: 120px;">
+                <canvas id="recon-canvas" width="64" height="64"></canvas>
+              </div>
+              <div style="font-size: 0.85rem; display: flex; flex-direction: column; gap: 4px;">
+                <div id="recon-meta-title"><b>Title:</b> Unnamed</div>
+                <div id="recon-meta-res"><b>Resolution:</b> 64x64</div>
+                <div id="recon-meta-checksum"><b>Checksum:</b> Verified ✓</div>
+              </div>
+            </div>
+
+            <div class="btn-group">
+              <button class="btn btn-primary" onclick="downloadReconstructedPNG()">
+                📥 Download PNG
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ================= TAB 3: IMAGE TO DETAILED TEXT ART ================= -->
+    <div id="tab-imgtext" class="tab-content">
+      <div class="grid-2">
+        <div class="glass-card">
+          <h2 style="font-size: 1.2rem; margin-bottom: 16px;">🖼️ Detailed Image-to-Text Generator</h2>
+          
+          <div class="upload-zone">
+            <input type="file" accept="image/*" onchange="handleImageToTextUpload(event)">
+            <p style="font-size: 1.5rem; margin-bottom: 8px;">🎨</p>
+            <p style="font-weight: 700;">Upload Image for Text Representation</p>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Converts picture into colored characters or ASCII text art</p>
+          </div>
+
+          <div style="margin-top: 20px;">
+            <div class="control-group">
+              <div class="control-label">Text Ramp Style</div>
+              <select id="txtart-ramp-select" onchange="renderImageToTextArt()">
+                <option value="braille">⠋⠙⠹ Braille 2x4 Sub-Pixel Matrix (Max Resolution)</option>
+                <option value="blocks">█▓▒░ Block Shades (Detailed Solids)</option>
+                <option value="ascii">@#S%?*+;:,. Standard ASCII Density</option>
+                <option value="binary">01 Binary Matrix</option>
+              </select>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">
+                <span>Text Grid Density</span>
+                <span id="txtart-density-val">100 Chars Width</span>
+              </div>
+              <input type="range" id="txtart-density-slider" min="40" max="220" step="10" value="100" oninput="renderImageToTextArt()">
+            </div>
+
+            <div class="btn-group" style="margin-top: 16px;">
+              <button class="btn btn-primary" onclick="copyTextArtToClipboard()">📋 Copy Raw Text</button>
+              <button class="btn btn-secondary" onclick="downloadTextArtFile()">💾 Download .txt File</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card" style="display: flex; flex-direction: column; gap: 12px;">
+          <h2 style="font-size: 1.2rem;">Text-Formed Image Canvas</h2>
+          <div class="video-terminal-box" style="min-height: 380px;">
+            <canvas id="txtart-canvas"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TAB 4: MP4 TO TEXT VIDEO PLAYER & CONTROLLER ================= -->
+    <div id="tab-mp4text" class="tab-content">
+      <div class="grid-2">
+        
+        <!-- Video Source & Settings Panel -->
+        <div class="glass-card">
+          <h2 style="font-size: 1.2rem; margin-bottom: 16px;">📹 Video Source & Text Engine</h2>
+          
+          <div class="upload-zone">
+            <input type="file" id="mp4-file-input" accept="video/mp4,video/webm,video/ogg,video/quicktime" onchange="handleMP4Select(event)">
+            <p style="font-size: 1.5rem; margin-bottom: 8px;">🎬</p>
+            <p style="font-weight: 700;">Upload MP4 Video File</p>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Renders real video into colored characters in real-time</p>
+          </div>
+
+          <!-- Hidden HTML5 video element -->
+          <video id="hidden-video-player" style="display: none;" playsinline loop muted></video>
+
+          <div style="margin-top: 20px;">
+            <div class="control-group">
+              <div class="control-label">Text Rendering Engine</div>
+              <select id="mp4-style-select" onchange="updateVideoTextSettings()">
+                <option value="braille">⠋⠙⠹ Braille 2x4 Sub-Pixel Matrix (Photorealistic HD Video)</option>
+                <option value="color-ascii" selected>🎨 High-Density Colored ASCII (Letters + Original Color)</option>
+                <option value="blocks">█ Solid Colored Monospace Blocks</option>
+                <option value="matrix">🟢 Matrix Green Binary Code (Terminal)</option>
+                <option value="mono-ascii">⚪ Ultra-High Contrast Monochrome ASCII</option>
+              </select>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">
+                <span>Grid Detail Level (Resolution)</span>
+                <span id="grid-res-val">100 x 55 Chars</span>
+              </div>
+              <input type="range" id="mp4-grid-slider" min="40" max="220" step="10" value="100" oninput="updateVideoTextSettings()">
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">
+                <span>Contrast & Sharpen Boost</span>
+                <span id="contrast-val">1.2x</span>
+              </div>
+              <input type="range" id="mp4-contrast-slider" min="0.5" max="2.5" step="0.1" value="1.2" oninput="updateVideoTextSettings()">
+            </div>
+
+            <div style="border-top: 1px solid var(--glass-border); padding-top: 16px; margin-top: 16px;">
+              <div class="control-label" style="margin-bottom: 8px;">📥 Export & Download Options</div>
+              <div class="btn-group">
+                <button class="btn btn-danger" id="btn-record-webm" onclick="toggleTextVideoRecording()">
+                  🔴 Record Video (.webm)
+                </button>
+                <button class="btn btn-secondary" onclick="exportCurrentTextFrame()">
+                  📸 Export Frame (.txt)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Terminal Output Viewport & Video Controller -->
+        <div class="glass-card" style="display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h2 style="font-size: 1.2rem;">📺 Text Frame Display (No Pixels)</h2>
+            <span style="font-family: var(--font-mono); font-size: 0.8rem; font-weight: 700; color: var(--success);" id="mp4-fps-text">0 FPS</span>
+          </div>
+
+          <div class="video-terminal-box">
+            <div class="recording-badge" id="rec-badge">
+              <span>🔴</span> RECORDING TEXT VIDEO...
+            </div>
+            <canvas id="text-video-canvas"></canvas>
+          </div>
+
+          <!-- Rich Interactive Video Controller -->
+          <div class="video-controller-panel">
+            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; font-family: var(--font-mono);">
+              <span id="mp4-status-label">Status: Idle</span>
+              <span id="mp4-time-label">00:00 / 00:00</span>
+            </div>
+
+            <!-- Timeline Scrubber / Seek Bar -->
+            <input type="range" class="video-seek-bar" id="mp4-seek-bar" value="0" min="0" max="100" step="0.1" oninput="seekMP4Video(this.value)">
+
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+              <div class="btn-group">
+                <button class="btn btn-primary" id="btn-mp4-play" onclick="toggleMP4Playback()">▶️ Play</button>
+                <button class="btn btn-secondary" onclick="skipMP4Video(-5)">⏮️ -5s</button>
+                <button class="btn btn-secondary" onclick="skipMP4Video(5)">+5s ⏭️</button>
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <!-- Speed Selector -->
+                <div style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem;">
+                  <span>Speed:</span>
+                  <select id="mp4-speed-select" onchange="changeMP4Speed()" style="padding: 4px 8px; width: 80px;">
+                    <option value="0.5">0.5x</option>
+                    <option value="1" selected>1.0x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="2">2.0x</option>
+                  </select>
+                </div>
+
+                <!-- Mute / Volume Slider -->
+                <div style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem;">
+                  <button class="btn btn-secondary" style="padding: 6px 10px;" onclick="toggleMP4Mute()" id="btn-mp4-mute">🔊</button>
+                  <input type="range" id="mp4-volume-slider" min="0" max="1" step="0.05" value="1" oninput="changeMP4Volume(this.value)" style="width: 70px;">
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ================= TAB 5: DASHBOARD & METRICS ================= -->
+    <div id="tab-dashboard" class="tab-content">
+      <div class="grid-3">
+        <div class="glass-card">
+          <div style="font-size: 0.85rem; color: var(--text-muted); font-weight: 700;">TOTAL CONVERSIONS</div>
+          <div style="font-size: 2.5rem; font-weight: 800; color: var(--accent); margin-top: 8px;" id="dash-total-count">0</div>
+          <div style="font-size: 0.8rem; margin-top: 4px;">Offline transfers created</div>
+        </div>
+
+        <div class="glass-card">
+          <div style="font-size: 0.85rem; color: var(--text-muted); font-weight: 700;">AVG COMPRESSION RATIO</div>
+          <div style="font-size: 2.5rem; font-weight: 800; color: var(--success); margin-top: 8px;" id="dash-avg-comp">85.4%</div>
+          <div style="font-size: 0.8rem; margin-top: 4px;">Data payload size reduction</div>
+        </div>
+
+        <div class="glass-card">
+          <div style="font-size: 0.85rem; color: var(--text-muted); font-weight: 700;">EST. TRANSFER SPEED</div>
+          <div style="font-size: 2.5rem; font-weight: 800; color: var(--warning); margin-top: 8px;">~1.2s</div>
+          <div style="font-size: 0.8rem; margin-top: 4px;">Per 64x64 color image via camera</div>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <h2 style="font-size: 1.2rem; margin-bottom: 16px;">Astra Format & Text Engine Architecture</h2>
+        <p style="font-size: 0.9rem; line-height: 1.6; color: var(--text-muted);">
+          <b>AstraQR Studio</b> encodes images using indexed color palette quantization combined with variable-length Run-Length Encoding (RLE). The resulting payload is packed into standard text blocks prefixed with partition headers and a 32-bit checksum. The <b>Detailed MP4 Text Engine</b> uses Unicode Braille 2x4 sub-pixel sampling to map 8 discrete image pixels into each text cell, delivering unprecedented video clarity without displaying standard image pixels.
+        </p>
+      </div>
+    </div>
+
+    <!-- ================= TAB 6: HISTORY ================= -->
+    <div id="tab-history" class="tab-content">
+      <div class="glass-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+          <h2 style="font-size: 1.2rem;">Recent Transfers & Encodes</h2>
+          <button class="btn btn-secondary" onclick="clearHistory()">🗑️ Clear History</button>
+        </div>
+
+        <div id="history-list" style="display: flex; flex-direction: column; gap: 12px;">
+          <p style="font-size: 0.9rem; color: var(--text-muted);">No recent transfers found in local storage.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TAB 7: SETTINGS ================= -->
+    <div id="tab-settings" class="tab-content">
+      <div class="glass-card" style="max-width: 600px; margin: 0 auto; width: 100%;">
+        <h2 style="font-size: 1.2rem; margin-bottom: 16px;">Application Preferences</h2>
+
+        <div class="control-group">
+          <div class="control-label">Default QR Chunk Size (Characters per QR)</div>
+          <select id="setting-chunk-size" onchange="saveSettings()">
+            <option value="250">250 chars (Easier scan, more QRs)</option>
+            <option value="400" selected>400 chars (Balanced)</option>
+            <option value="700">700 chars (High density, fewer QRs)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label">QR Error Correction Level</div>
+          <select id="setting-ecc-level" onchange="saveSettings()">
+            <option value="L">L – Low (7% recovery, max capacity)</option>
+            <option value="M" selected>M – Medium (15% recovery, recommended)</option>
+            <option value="Q">Q – Quartile (25% recovery)</option>
+            <option value="H">H – High (30% recovery)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label">Audio Beep Feedback on QR Scan</div>
+          <input type="checkbox" id="setting-audio-beep" checked onchange="saveSettings()" style="width: 20px; height: 20px; accent-color: var(--accent);">
+        </div>
+
+        <div class="btn-group" style="margin-top: 20px;">
+          <button class="btn btn-primary" onclick="showToast('Settings saved!')">Save Preferences</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Fullscreen QR Presentation Modal -->
+  <div class="modal-overlay" id="qr-modal" onclick="closeFullscreenQR()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div id="modal-qr-target"></div>
+      <div id="modal-qr-counter" style="font-family: var(--font-mono); font-weight: 800; font-size: 1.2rem;">Part 1 / 1</div>
+      <div class="btn-group">
+        <button class="btn btn-secondary" onclick="closeFullscreenQR()">Close (Esc)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= JAVASCRIPT CORE ================= -->
+  <script>
+    /* Global Application State */
+    const state = {
+      theme: 'light',
+      currentTab: 'tab-encode',
+      originalImage: null,
+      optimizedCanvasData: null,
+      astraPayload: null,
+      qrChunks: [],
+      qrAnimIndex: 0,
+      qrAnimTimer: null,
+      qrAnimSpeed: 400,
+      cameraStream: null,
+      scanBuffer: {},
+      history: JSON.parse(localStorage.getItem('astra_history') || '[]'),
+      stats: {
+        totalConversions: parseInt(localStorage.getItem('astra_total_count') || '0')
+      },
+      settings: JSON.parse(localStorage.getItem('astra_settings') || '{"chunkSize":400,"ecc":"M","beep":true}'),
+      
+      /* Image to Detailed Text Art State */
+      textArtImage: null,
+      rawTextArtString: '',
+
+      /* MP4 Text Video State */
+      mp4Video: null,
+      mp4AnimFrame: null,
+      mp4GridWidth: 100,
+      mp4Style: 'color-ascii',
+      mp4OffscreenCanvas: null,
+      mp4LastFrameTime: 0,
+      mp4Fps: 0,
+      mp4Contrast: 1.2,
+      
+      /* Video Recording State */
+      mediaRecorder: null,
+      recordedChunks: [],
+      isRecording: false,
+      lastTextFrameString: ''
+    };
+
+    /* Initialize Application */
+    window.addEventListener('DOMContentLoaded', () => {
+      setupDragAndDrop();
+      setupPasteHandler();
+      updateDashboardStats();
+      renderHistory();
+      
+      state.mp4OffscreenCanvas = document.createElement('canvas');
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeFullscreenQR();
+      });
+    });
+
+    /* Tab Switcher */
+    function switchTab(tabId) {
+      state.currentTab = tabId;
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+      
+      document.getElementById(tabId).classList.add('active');
+      event.currentTarget.classList.add('active');
+
+      if (tabId !== 'tab-scan' && state.cameraStream) {
+        stopCameraScanner();
+      }
+      if (tabId !== 'tab-mp4text' && state.mp4Video && !state.mp4Video.paused) {
+        state.mp4Video.pause();
+        if (state.mp4AnimFrame) cancelAnimationFrame(state.mp4AnimFrame);
+      }
+    }
+
+    /* Theme Toggle */
+    function toggleTheme() {
+      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      document.querySelector('.theme-toggle').textContent = state.theme === 'light' ? '🌙' : '☀️';
+    }
+
+    /* Toast Notification */
+    function showToast(msg) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.textContent = msg;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    /* Sound Beep Generator */
+    function playBeep() {
+      if (!state.settings.beep) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = 880;
+        gain.gain.value = 0.1;
+        osc.start();
+        osc.stop(ctx.currentTime + 0.12);
+      } catch (e) {}
+    }
+
+    /* Checksum Algorithm */
+    function calculateChecksum(str) {
+      let a = 1, b = 0;
+      for (let i = 0; i < str.length; i++) {
+        a = (a + str.charCodeAt(i)) % 65521;
+        b = (b + a) % 65521;
+      }
+      return ((b << 16) | a) >>> 0;
+    }
+
+    /* ================= IMAGE ENCODING & OPTIMIZATION ================= */
+
+    function setupDragAndDrop() {
+      const zone = document.getElementById('drop-zone');
+      ['dragenter', 'dragover'].forEach(name => {
+        zone.addEventListener(name, (e) => { e.preventDefault(); zone.classList.add('dragover'); });
+      });
+      ['dragleave', 'drop'].forEach(name => {
+        zone.addEventListener(name, (e) => { e.preventDefault(); zone.classList.remove('dragover'); });
+      });
+      zone.addEventListener('drop', (e) => {
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          processLoadedImageFile(e.dataTransfer.files[0]);
+        }
+      });
+    }
+
+    function setupPasteHandler() {
+      window.addEventListener('paste', (e) => {
+        const items = e.clipboardData.items;
+        for (let item of items) {
+          if (item.type.indexOf('image') !== -1) {
+            processLoadedImageFile(item.getAsFile());
+            showToast('Image loaded from Clipboard!');
+            break;
+          }
+        }
+      });
+    }
+
+    function handleFileSelect(e) {
+      if (e.target.files && e.target.files[0]) {
+        processLoadedImageFile(e.target.files[0]);
+      }
+    }
+
+    function processLoadedImageFile(file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          state.originalImage = img;
+          document.getElementById('stat-orig-size').textContent = (file.size / 1024).toFixed(1) + ' KB';
+          updateEncodeSettings();
+          showToast('Image uploaded successfully!');
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updateEncodeSettings() {
+      if (!state.originalImage) return;
+
+      const targetRes = parseInt(document.getElementById('res-slider').value);
+      const colorCount = parseInt(document.getElementById('color-slider').value);
+      const isGrayscale = document.getElementById('grayscale-check').checked;
+
+      document.getElementById('res-val').textContent = `${targetRes} x ${targetRes} px`;
+      document.getElementById('color-val').textContent = `${colorCount} Colors`;
+
+      const origCanvas = document.getElementById('orig-canvas');
+      origCanvas.width = targetRes;
+      origCanvas.height = targetRes;
+      const oCtx = origCanvas.getContext('2d');
+      oCtx.drawImage(state.originalImage, 0, 0, targetRes, targetRes);
+
+      const optCanvas = document.getElementById('opt-canvas');
+      optCanvas.width = targetRes;
+      optCanvas.height = targetRes;
+      const optCtx = optCanvas.getContext('2d');
+      
+      const imgData = oCtx.getImageData(0, 0, targetRes, targetRes);
+      const pixels = imgData.data;
+
+      const palette = extractPalette(pixels, colorCount, isGrayscale);
+      const pixelIndices = mapPixelsToPalette(pixels, palette);
+
+      const optImgData = optCtx.createImageData(targetRes, targetRes);
+      for (let i = 0; i < pixelIndices.length; i++) {
+        const hex = palette[pixelIndices[i]];
+        const rgb = hexToRgb(hex);
+        optImgData.data[i * 4] = rgb.r;
+        optImgData.data[i * 4 + 1] = rgb.g;
+        optImgData.data[i * 4 + 2] = rgb.b;
+        optImgData.data[i * 4 + 3] = 255;
+      }
+      optCtx.putImageData(optImgData, 0, 0);
+
+      renderPaletteSwatches(palette);
+
+      const rleDataString = runLengthEncode(pixelIndices);
+      const title = document.getElementById('meta-title').value || 'Astra Graphic';
+      const checksum = calculateChecksum(rleDataString);
+
+      const astraObj = {
+        v: 1,
+        w: targetRes,
+        h: targetRes,
+        p: palette,
+        m: "rle",
+        d: rleDataString,
+        t: title,
+        c: checksum
+      };
+
+      const jsonStr = JSON.stringify(astraObj);
+      state.astraPayload = btoa(encodeURIComponent(jsonStr));
+
+      const payloadBytes = state.astraPayload.length;
+      document.getElementById('stat-astra-size').textContent = payloadBytes + ' B';
+      const origBytes = targetRes * targetRes * 4;
+      const ratio = Math.max(0, ((1 - (payloadBytes / origBytes)) * 100)).toFixed(1);
+      document.getElementById('stat-ratio').textContent = ratio + '%';
+    }
+
+    function extractPalette(pixels, maxColors, isGrayscale) {
+      if (isGrayscale) {
+        const palette = [];
+        for (let i = 0; i < maxColors; i++) {
+          const val = Math.round((i / (maxColors - 1)) * 255);
+          const hex = val.toString(16).padStart(2, '0');
+          palette.push(`${hex}${hex}${hex}`);
+        }
+        return palette;
+      }
+
+      const colorCounts = {};
+      for (let i = 0; i < pixels.length; i += 4) {
+        const r = Math.round(pixels[i] / 16) * 16;
+        const g = Math.round(pixels[i + 1] / 16) * 16;
+        const b = Math.round(pixels[i + 2] / 16) * 16;
+        const hex = rgbToHex(r, g, b);
+        colorCounts[hex] = (colorCounts[hex] || 0) + 1;
+      }
+
+      const sorted = Object.keys(colorCounts).sort((a, b) => colorCounts[b] - colorCounts[a]);
+      return sorted.slice(0, maxColors);
+    }
+
+    function mapPixelsToPalette(pixels, palette) {
+      const paletteRgb = palette.map(hexToRgb);
+      const indices = new Uint8Array(pixels.length / 4);
+
+      for (let i = 0; i < pixels.length; i += 4) {
+        const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+        let minDist = Infinity;
+        let bestIdx = 0;
+
+        for (let p = 0; p < paletteRgb.length; p++) {
+          const pr = paletteRgb[p].r, pg = paletteRgb[p].g, pb = paletteRgb[p].b;
+          const dist = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2;
+          if (dist < minDist) {
+            minDist = dist;
+            bestIdx = p;
+          }
+        }
+        indices[i / 4] = bestIdx;
+      }
+      return indices;
+    }
+
+    function runLengthEncode(indices) {
+      const runs = [];
+      let currentIdx = indices[0];
+      let count = 1;
+
+      for (let i = 1; i < indices.length; i++) {
+        if (indices[i] === currentIdx) {
+          count++;
+        } else {
+          runs.push(`${currentIdx.toString(36)}:${count.toString(36)}`);
+          currentIdx = indices[i];
+          count = 1;
+        }
+      }
+      runs.push(`${currentIdx.toString(36)}:${count.toString(36)}`);
+      return runs.join(';');
+    }
+
+    function runLengthDecode(rleStr, totalPixels) {
+      const indices = new Uint8Array(totalPixels);
+      const runs = rleStr.split(';');
+      let ptr = 0;
+
+      for (let run of runs) {
+        if (!run) continue;
+        const [idx36, count36] = run.split(':');
+        const idx = parseInt(idx36, 36);
+        const count = parseInt(count36, 36);
+        for (let c = 0; c < count; c++) {
+          if (ptr < totalPixels) {
+            indices[ptr++] = idx;
+          }
+        }
+      }
+      return indices;
+    }
+
+    function renderPaletteSwatches(palette) {
+      const container = document.getElementById('palette-swatches');
+      container.innerHTML = '';
+      palette.forEach(hex => {
+        const swatch = document.createElement('div');
+        swatch.className = 'palette-swatch';
+        swatch.style.backgroundColor = '#' + hex;
+        swatch.title = '#' + hex;
+        container.appendChild(swatch);
+      });
+    }
+
+    function rgbToHex(r, g, b) {
+      return [r, g, b].map(x => Math.min(255, Math.max(0, x)).toString(16).padStart(2, '0')).join('');
+    }
+
+    function hexToRgb(hex) {
+      if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+      const num = parseInt(hex, 16);
+      return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+    }
+
+    function exportAstraFile() {
+      if (!state.astraPayload) {
+        showToast('Please upload an image first!');
+        return;
+      }
+      const blob = new Blob([state.astraPayload], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `image_${Date.now()}.astraimg`;
+      a.click();
+      showToast('Exported .astraimg file!');
+    }
+
+    /* ================= QR GENERATION & SLIDESHOW ================= */
+
+    function generateQRCodes() {
+      if (!state.astraPayload) {
+        showToast('Please select an image first!');
+        return;
+      }
+
+      const chunkSize = parseInt(state.settings.chunkSize || 400);
+      const transferId = Math.floor(1000 + Math.random() * 9000);
+      const totalParts = Math.ceil(state.astraPayload.length / chunkSize);
+      
+      state.qrChunks = [];
+      for (let i = 0; i < totalParts; i++) {
+        const chunkData = state.astraPayload.substring(i * chunkSize, (i + 1) * chunkSize);
+        state.qrChunks.push(`ASTRA|${transferId}|${i + 1}|${totalParts}|${chunkData}`);
+      }
+
+      document.getElementById('qr-studio-card').style.display = 'block';
+      document.getElementById('qr-studio-card').scrollIntoView({ behavior: 'smooth' });
+
+      state.qrAnimIndex = 0;
+      renderCurrentQR();
+      startQRAnimation();
+
+      state.stats.totalConversions++;
+      localStorage.setItem('astra_total_count', state.stats.totalConversions);
+      updateDashboardStats();
+
+      addToHistory(transferId, totalParts);
+      showToast(`Generated ${totalParts} QR code part(s)!`);
+    }
+
+    function renderCurrentQR() {
+      if (!state.qrChunks.length) return;
+      
+      const target = document.getElementById('qr-code-target');
+      target.innerHTML = '';
+      
+      const qrData = state.qrChunks[state.qrAnimIndex];
+      const typeNumber = 0;
+      const qr = qrcode(typeNumber, state.settings.ecc || 'M');
+      qr.addData(qrData);
+      qr.make();
+      
+      target.innerHTML = qr.createSvgTag({ scalefactor: 6, margin: 2 });
+      
+      document.getElementById('qr-counter').textContent = `Part ${state.qrAnimIndex + 1} / ${state.qrChunks.length}`;
+
+      const modalTarget = document.getElementById('modal-qr-target');
+      if (document.getElementById('qr-modal').classList.contains('active')) {
+        modalTarget.innerHTML = target.innerHTML;
+        document.getElementById('modal-qr-counter').textContent = `Part ${state.qrAnimIndex + 1} / ${state.qrChunks.length}`;
+      }
+    }
+
+    function startQRAnimation() {
+      stopQRAnimation();
+      if (state.qrChunks.length <= 1) return;
+
+      state.qrAnimTimer = setInterval(() => {
+        state.qrAnimIndex = (state.qrAnimIndex + 1) % state.qrChunks.length;
+        renderCurrentQR();
+      }, state.qrAnimSpeed);
+
+      document.getElementById('btn-anim-play').textContent = '⏸️ Pause Cycle';
+    }
+
+    function stopQRAnimation() {
+      if (state.qrAnimTimer) {
+        clearInterval(state.qrAnimTimer);
+        state.qrAnimTimer = null;
+      }
+      document.getElementById('btn-anim-play').textContent = '▶️ Play Cycle';
+    }
+
+    function toggleQRAnimation() {
+      if (state.qrAnimTimer) stopQRAnimation();
+      else startQRAnimation();
+    }
+
+    function stepQR(dir) {
+      stopQRAnimation();
+      state.qrAnimIndex = (state.qrAnimIndex + dir + state.qrChunks.length) % state.qrChunks.length;
+      renderCurrentQR();
+    }
+
+    function updateAnimSpeed() {
+      state.qrAnimSpeed = parseInt(document.getElementById('anim-speed').value);
+      document.getElementById('speed-val').textContent = `${state.qrAnimSpeed} ms / frame`;
+      if (state.qrAnimTimer) startQRAnimation();
+    }
+
+    function changeQRMode() {
+      const mode = document.getElementById('qr-mode-select').value;
+      if (mode === 'single') {
+        stopQRAnimation();
+      } else {
+        startQRAnimation();
+      }
+    }
+
+    function openFullscreenQR() {
+      document.getElementById('qr-modal').classList.add('active');
+      renderCurrentQR();
+    }
+
+    function closeFullscreenQR() {
+      document.getElementById('qr-modal').classList.remove('active');
+    }
+
+    function downloadCurrentQR() {
+      const svg = document.querySelector('#qr-code-target svg');
+      if (!svg) return;
+      const xml = new XMLSerializer().serializeToString(svg);
+      const svg64 = btoa(xml);
+      const image64 = 'data:image/svg+xml;base64,' + svg64;
+
+      const a = document.createElement('a');
+      a.href = image64;
+      a.download = `Astra_QR_Part_${state.qrAnimIndex + 1}.svg`;
+      a.click();
+    }
+
+    function printQRSheet() {
+      const printWin = window.open('', '_blank');
+      let html = `<html><head><title>AstraQR Print Sheet</title><style>
+        body { font-family: sans-serif; display: flex; flex-wrap: wrap; gap: 20px; padding: 20px; }
+        .qr-card { border: 1px solid #ccc; padding: 15px; text-align: center; border-radius: 8px; }
+      </style></head><body>`;
+
+      state.qrChunks.forEach((chunk, i) => {
+        const qr = qrcode(0, 'M');
+        qr.addData(chunk);
+        qr.make();
+        html += `<div class="qr-card">${qr.createSvgTag({ scalefactor: 4 })}<p><b>Part ${i + 1} / ${state.qrChunks.length}</b></p></div>`;
+      });
+
+      html += `</body></html>`;
+      printWin.document.write(html);
+      printWin.document.close();
+      setTimeout(() => printWin.print(), 500);
+    }
+
+    /* ================= QR SCANNER & RECONSTRUCTION ================= */
+
+    function startCameraScanner() {
+      const video = document.getElementById('scanner-video');
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+        .then(stream => {
+          state.cameraStream = stream;
+          video.srcObject = stream;
+          video.setAttribute('playsinline', true);
+          video.play();
+          requestAnimationFrame(scanVideoFrame);
+          showToast('Camera started. Point at Astra QR codes!');
+        })
+        .catch(err => {
+          showToast('Unable to access camera: ' + err.message);
+        });
+    }
+
+    function stopCameraScanner() {
+      if (state.cameraStream) {
+        state.cameraStream.getTracks().forEach(track => track.stop());
+        state.cameraStream = null;
+        showToast('Camera stopped.');
+      }
+    }
+
+    function scanVideoFrame() {
+      if (!state.cameraStream) return;
+      const video = document.getElementById('scanner-video');
+
+      if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'dontInvert' });
+
+        if (code && code.data) {
+          processScannedQRString(code.data);
+        }
+      }
+
+      requestAnimationFrame(scanVideoFrame);
+    }
+
+    function handleQRFiles(e) {
+      const files = e.target.files;
+      if (!files.length) return;
+
+      Array.from(files).forEach(file => {
+        if (file.name.endsWith('.astraimg')) {
+          const reader = new FileReader();
+          reader.onload = (evt) => processRawAstraPayload(evt.target.result);
+          reader.readAsText(file);
+        } else {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width; canvas.height = img.height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            const imgData = ctx.getImageData(0, 0, img.width, img.height);
+            const code = jsQR(imgData.data, imgData.width, imgData.height);
+            if (code && code.data) {
+              processScannedQRString(code.data);
+            } else {
+              showToast('No QR code detected in image: ' + file.name);
+            }
+          };
+          img.src = URL.createObjectURL(file);
+        }
+      });
+    }
+
+    function processScannedQRString(qrString) {
+      if (!qrString.startsWith('ASTRA|')) return;
+
+      const parts = qrString.split('|');
+      if (parts.length < 5) return;
+
+      const [_, transferId, partNumStr, totalPartsStr, chunkData] = parts;
+      const partNum = parseInt(partNumStr);
+      const totalParts = parseInt(totalPartsStr);
+
+      if (!state.scanBuffer[transferId]) {
+        state.scanBuffer[transferId] = { total: totalParts, parts: {} };
+      }
+
+      const buf = state.scanBuffer[transferId];
+
+      if (!buf.parts[partNum]) {
+        buf.parts[partNum] = chunkData;
+        playBeep();
+        showToast(`Collected Part ${partNum} / ${totalParts}`);
+        updateScanProgressUI(transferId);
+
+        if (Object.keys(buf.parts).length === totalParts) {
+          assembleScannedParts(transferId);
+        }
+      }
+    }
+
+    function updateScanProgressUI(transferId) {
+      const buf = state.scanBuffer[transferId];
+      if (!buf) return;
+
+      const collected = Object.keys(buf.parts).length;
+      const pct = Math.round((collected / buf.total) * 100);
+
+      document.getElementById('scan-status-text').textContent = `Scanning Transfer ID #${transferId}...`;
+      document.getElementById('scan-progress-percent').textContent = `${pct}%`;
+      document.getElementById('scan-progress-bar').style.width = `${pct}%`;
+
+      const grid = document.getElementById('part-grid-container');
+      grid.innerHTML = '';
+      for (let i = 1; i <= buf.total; i++) {
+        const chip = document.createElement('div');
+        chip.className = 'part-chip' + (buf.parts[i] ? ' scanned' : '');
+        chip.textContent = `P${i}`;
+        grid.appendChild(chip);
+      }
+    }
+
+    function assembleScannedParts(transferId) {
+      const buf = state.scanBuffer[transferId];
+      let fullPayload = '';
+      for (let i = 1; i <= buf.total; i++) {
+        fullPayload += buf.parts[i];
+      }
+      stopCameraScanner();
+      processRawAstraPayload(fullPayload);
+    }
+
+    function processRawAstraPayload(base64Payload) {
+      try {
+        const jsonStr = decodeURIComponent(atob(base64Payload));
+        const astraObj = JSON.parse(jsonStr);
+
+        const computedChecksum = calculateChecksum(astraObj.d);
+        if (astraObj.c && computedChecksum !== astraObj.c) {
+          showToast('⚠️ Checksum mismatch! Corrupted data.');
+          return;
+        }
+
+        const reconCanvas = document.getElementById('recon-canvas');
+        reconCanvas.width = astraObj.w;
+        reconCanvas.height = astraObj.h;
+        const ctx = reconCanvas.getContext('2d');
+
+        const pixelIndices = runLengthDecode(astraObj.d, astraObj.w * astraObj.h);
+        const imgData = ctx.createImageData(astraObj.w, astraObj.h);
+
+        for (let i = 0; i < pixelIndices.length; i++) {
+          const hex = astraObj.p[pixelIndices[i]] || '000000';
+          const rgb = hexToRgb(hex);
+          imgData.data[i * 4] = rgb.r;
+          imgData.data[i * 4 + 1] = rgb.g;
+          imgData.data[i * 4 + 2] = rgb.b;
+          imgData.data[i * 4 + 3] = 255;
+        }
+        ctx.putImageData(imgData, 0, 0);
+
+        document.getElementById('recon-meta-title').innerHTML = `<b>Title:</b> ${astraObj.t || 'Unnamed'}`;
+        document.getElementById('recon-meta-res').innerHTML = `<b>Resolution:</b> ${astraObj.w} x ${astraObj.h} px`;
+        document.getElementById('recon-meta-checksum').innerHTML = `<b>Checksum:</b> ${astraObj.c} (Verified ✓)`;
+
+        document.getElementById('reconstructed-output').style.display = 'block';
+        showToast('🎉 Image successfully reconstructed!');
+
+      } catch (err) {
+        showToast('Failed to parse Astra payload: ' + err.message);
+      }
+    }
+
+    function downloadReconstructedPNG() {
+      const canvas = document.getElementById('recon-canvas');
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = `Reconstructed_${Date.now()}.png`;
+      a.click();
+    }
+
+    /* ================= IMAGE TO DETAILED TEXT ART ================= */
+
+    const ASCII_RAMP = "$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrft/\\|()1{}[]?-_+~<>i!lI;:,\"^`'. ";
+    const SHADE_BLOCKS = "█▓▒░ ";
+    const BINARY_RAMP = "01";
+
+    function handleImageToTextUpload(e) {
+      if (e.target.files && e.target.files[0]) {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          const img = new Image();
+          img.onload = () => {
+            state.textArtImage = img;
+            renderImageToTextArt();
+            showToast('Image loaded for Text Art!');
+          };
+          img.src = evt.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function renderImageToTextArt() {
+      if (!state.textArtImage) return;
+
+      const cols = parseInt(document.getElementById('txtart-density-slider').value);
+      const style = document.getElementById('txtart-ramp-select').value;
+      document.getElementById('txtart-density-val').textContent = `${cols} Chars Width`;
+
+      const aspect = state.textArtImage.height / state.textArtImage.width;
+      
+      if (style === 'braille') {
+        renderBrailleTextArt(cols, aspect);
+        return;
+      }
+
+      const rows = Math.round(cols * aspect * 0.5);
+
+      const sampleCanvas = document.createElement('canvas');
+      sampleCanvas.width = cols;
+      sampleCanvas.height = rows;
+      const sCtx = sampleCanvas.getContext('2d');
+      sCtx.drawImage(state.textArtImage, 0, 0, cols, rows);
+      const imgData = sCtx.getImageData(0, 0, cols, rows).data;
+
+      const displayCanvas = document.getElementById('txtart-canvas');
+      const charW = Math.max(4, Math.floor(1000 / cols));
+      const charH = Math.round(charW * 1.4);
+      displayCanvas.width = cols * charW;
+      displayCanvas.height = rows * charH;
+      const ctx = displayCanvas.getContext('2d');
+
+      ctx.fillStyle = '#0a0d14';
+      ctx.fillRect(0, 0, displayCanvas.width, displayCanvas.height);
+      ctx.font = `${charH}px "JetBrains Mono", monospace`;
+      ctx.textBaseline = 'top';
+
+      let textOutput = '';
+
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const i = (y * cols + x) * 4;
+          const r = imgData[i], g = imgData[i+1], b = imgData[i+2];
+          const brightness = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+          let ramp = ASCII_RAMP;
+          if (style === 'blocks') ramp = SHADE_BLOCKS;
+          else if (style === 'binary') ramp = BINARY_RAMP;
+
+          const charIdx = Math.floor((1 - brightness) * (ramp.length - 1));
+          const charToDraw = ramp[charIdx] || ' ';
+          textOutput += charToDraw;
+
+          ctx.fillStyle = `rgb(${r},${g},${b})`;
+          ctx.fillText(charToDraw, x * charW, y * charH);
+        }
+        textOutput += '\n';
+      }
+
+      state.rawTextArtString = textOutput;
+    }
+
+    function renderBrailleTextArt(cols, aspect) {
+      const bCols = cols;
+      const bRows = Math.round(bCols * aspect * 0.5);
+      const pxWidth = bCols * 2;
+      const pxHeight = bRows * 4;
+
+      const sampleCanvas = document.createElement('canvas');
+      sampleCanvas.width = pxWidth;
+      sampleCanvas.height = pxHeight;
+      const sCtx = sampleCanvas.getContext('2d');
+      sCtx.drawImage(state.textArtImage, 0, 0, pxWidth, pxHeight);
+      const imgData = sCtx.getImageData(0, 0, pxWidth, pxHeight).data;
+
+      const displayCanvas = document.getElementById('txtart-canvas');
+      const charW = Math.max(6, Math.floor(1000 / bCols));
+      const charH = Math.round(charW * 1.5);
+      displayCanvas.width = bCols * charW;
+      displayCanvas.height = bRows * charH;
+      const ctx = displayCanvas.getContext('2d');
+
+      ctx.fillStyle = '#0a0d14';
+      ctx.fillRect(0, 0, displayCanvas.width, displayCanvas.height);
+      ctx.font = `${charH}px "JetBrains Mono", monospace`;
+      ctx.textBaseline = 'top';
+
+      let textOutput = '';
+
+      for (let y = 0; y < bRows; y++) {
+        for (let x = 0; x < bCols; x++) {
+          let code = 0;
+          let sumR = 0, sumG = 0, sumB = 0, activeCount = 0;
+
+          // 2x4 Sub-pixel matrix mapping
+          const dots = [
+            [0,0,0x01], [0,1,0x02], [0,2,0x04],
+            [1,0,0x08], [1,1,0x10], [1,2,0x20],
+            [0,3,0x40], [1,3,0x80]
+          ];
+
+          for (let d of dots) {
+            const px = x * 2 + d[0];
+            const py = y * 4 + d[1];
+            if (px < pxWidth && py < pxHeight) {
+              const idx = (py * pxWidth + px) * 4;
+              const r = imgData[idx], g = imgData[idx+1], b = imgData[idx+2];
+              const lum = (0.299*r + 0.587*g + 0.114*b) / 255;
+              if (lum > 0.35) {
+                code |= d[2];
+                sumR += r; sumG += g; sumB += b;
+                activeCount++;
+              }
+            }
+          }
+
+          const charToDraw = String.fromCharCode(0x2800 + code);
+          textOutput += charToDraw;
+
+          const avgR = activeCount ? Math.round(sumR / activeCount) : 100;
+          const avgG = activeCount ? Math.round(sumG / activeCount) : 100;
+          const avgB = activeCount ? Math.round(sumB / activeCount) : 100;
+
+          ctx.fillStyle = `rgb(${avgR},${avgG},${avgB})`;
+          ctx.fillText(charToDraw, x * charW, y * charH);
+        }
+        textOutput += '\n';
+      }
+
+      state.rawTextArtString = textOutput;
+    }
+
+    function copyTextArtToClipboard() {
+      if (!state.rawTextArtString) return showToast('Please upload an image first!');
+      navigator.clipboard.writeText(state.rawTextArtString);
+      showToast('Copied raw ASCII text to Clipboard!');
+    }
+
+    function downloadTextArtFile() {
+      if (!state.rawTextArtString) return showToast('Please upload an image first!');
+      const blob = new Blob([state.rawTextArtString], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `text_art_${Date.now()}.txt`;
+      a.click();
+    }
+
+    /* ================= MP4 TO DETAILED TEXT VIDEO PLAYER & ENGINE ================= */
+
+    function handleMP4Select(e) {
+      if (e.target.files && e.target.files[0]) {
+        const file = e.target.files[0];
+        const video = document.getElementById('hidden-video-player');
+        video.src = URL.createObjectURL(file);
+        state.mp4Video = video;
+
+        video.onloadedmetadata = () => {
+          document.getElementById('mp4-status-label').textContent = `Ready: ${file.name}`;
+          updateVideoTimeDisplay();
+          updateVideoTextSettings();
+          showToast('MP4 Video Loaded successfully!');
+        };
+
+        video.ontimeupdate = () => {
+          updateVideoTimeDisplay();
+          if (video && video.duration) {
+            document.getElementById('mp4-seek-bar').value = (video.currentTime / video.duration) * 100;
+          }
+        };
+      }
+    }
+
+    function updateVideoTextSettings() {
+      state.mp4GridWidth = parseInt(document.getElementById('mp4-grid-slider').value);
+      state.mp4Style = document.getElementById('mp4-style-select').value;
+      state.mp4Contrast = parseFloat(document.getElementById('mp4-contrast-slider').value);
+      document.getElementById('contrast-val').textContent = `${state.mp4Contrast.toFixed(1)}x`;
+      
+      const v = state.mp4Video;
+      const aspect = (v && v.videoHeight) ? (v.videoHeight / v.videoWidth) : 0.5625;
+      const gridHeight = Math.round(state.mp4GridWidth * aspect * 0.52);
+
+      document.getElementById('grid-res-val').textContent = `${state.mp4GridWidth} x ${gridHeight} Chars`;
+
+      if (v && v.readyState >= 2) {
+        renderVideoTextFrame();
+      }
+    }
+
+    function toggleMP4Playback() {
+      const v = state.mp4Video;
+      if (!v || !v.src) {
+        showToast('Please select an MP4 video file first!');
+        return;
+      }
+
+      if (v.paused) {
+        v.play();
+        document.getElementById('btn-mp4-play').textContent = '⏸️ Pause';
+        document.getElementById('mp4-status-label').textContent = 'Status: Playing Text Video...';
+        state.mp4LastFrameTime = performance.now();
+        renderVideoLoop();
+      } else {
+        v.pause();
+        document.getElementById('btn-mp4-play').textContent = '▶️ Play';
+        document.getElementById('mp4-status-label').textContent = 'Status: Paused';
+        if (state.mp4AnimFrame) cancelAnimationFrame(state.mp4AnimFrame);
+      }
+    }
+
+    function seekMP4Video(percent) {
+      const v = state.mp4Video;
+      if (v && v.duration) {
+        v.currentTime = (percent / 100) * v.duration;
+        renderVideoTextFrame();
+      }
+    }
+
+    function skipMP4Video(seconds) {
+      const v = state.mp4Video;
+      if (v) {
+        v.currentTime = Math.min(v.duration || 0, Math.max(0, v.currentTime + seconds));
+        renderVideoTextFrame();
+      }
+    }
+
+    function changeMP4Speed() {
+      const v = state.mp4Video;
+      if (v) {
+        v.playbackRate = parseFloat(document.getElementById('mp4-speed-select').value);
+      }
+    }
+
+    function changeMP4Volume(val) {
+      const v = state.mp4Video;
+      if (v) {
+        v.volume = parseFloat(val);
+        v.muted = v.volume === 0;
+        document.getElementById('btn-mp4-mute').textContent = v.muted ? '🔇' : '🔊';
+      }
+    }
+
+    function toggleMP4Mute() {
+      const v = state.mp4Video;
+      if (v) {
+        v.muted = !v.muted;
+        document.getElementById('btn-mp4-mute').textContent = v.muted ? '🔇' : '🔊';
+      }
+    }
+
+    function updateVideoTimeDisplay() {
+      const v = state.mp4Video;
+      if (!v) return;
+      const cur = formatTime(v.currentTime);
+      const dur = formatTime(v.duration || 0);
+      document.getElementById('mp4-time-label').textContent = `${cur} / ${dur}`;
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60).toString().padStart(2, '0');
+      const s = Math.floor(sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function renderVideoLoop() {
+      if (state.mp4Video && !state.mp4Video.paused && !state.mp4Video.ended) {
+        renderVideoTextFrame();
+
+        const now = performance.now();
+        const delta = (now - state.mp4LastFrameTime) / 1000;
+        state.mp4LastFrameTime = now;
+        state.mp4Fps = Math.round(1 / delta) || 0;
+        document.getElementById('mp4-fps-text').textContent = `${state.mp4Fps} FPS`;
+
+        state.mp4AnimFrame = requestAnimationFrame(renderVideoLoop);
+      }
+    }
+
+    function renderVideoTextFrame() {
+      const v = state.mp4Video;
+      if (!v || v.readyState < 2) return;
+
+      const cols = state.mp4GridWidth;
+      const aspect = v.videoHeight / v.videoWidth;
+
+      if (state.mp4Style === 'braille') {
+        renderBrailleVideoFrame(v, cols, aspect);
+        return;
+      }
+
+      const rows = Math.round(cols * aspect * 0.52);
+
+      const offCanvas = state.mp4OffscreenCanvas;
+      offCanvas.width = cols;
+      offCanvas.height = rows;
+      const offCtx = offCanvas.getContext('2d');
+      offCtx.drawImage(v, 0, 0, cols, rows);
+
+      const frameData = offCtx.getImageData(0, 0, cols, rows).data;
+
+      const charW = Math.max(5, Math.floor(1000 / cols));
+      const charH = Math.round(charW * 1.4);
+      const displayCanvas = document.getElementById('text-video-canvas');
+      displayCanvas.width = cols * charW;
+      displayCanvas.height = rows * charH;
+
+      const ctx = displayCanvas.getContext('2d');
+      ctx.fillStyle = '#050811';
+      ctx.fillRect(0, 0, displayCanvas.width, displayCanvas.height);
+      ctx.font = `${charH}px "JetBrains Mono", monospace`;
+      ctx.textBaseline = 'top';
+
+      const contrast = state.mp4Contrast;
+      let frameTextAcc = '';
+
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const i = (y * cols + x) * 4;
+          let r = frameData[i];
+          let g = frameData[i + 1];
+          let b = frameData[i + 2];
+
+          r = Math.min(255, Math.max(0, (r - 128) * contrast + 128));
+          g = Math.min(255, Math.max(0, (g - 128) * contrast + 128));
+          b = Math.min(255, Math.max(0, (b - 128) * contrast + 128));
+
+          const brightness = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+          let charToDraw = ' ';
+          let colorStyle = `rgb(${r},${g},${b})`;
+
+          if (state.mp4Style === 'color-ascii') {
+            const charIdx = Math.floor((1 - brightness) * (ASCII_RAMP.length - 1));
+            charToDraw = ASCII_RAMP[charIdx] || ' ';
+          } else if (state.mp4Style === 'blocks') {
+            charToDraw = brightness > 0.1 ? '█' : ' ';
+          } else if (state.mp4Style === 'matrix') {
+            charToDraw = Math.random() > 0.5 ? '1' : '0';
+            const greenVal = Math.round(brightness * 255);
+            colorStyle = `rgb(0, ${greenVal}, ${Math.round(greenVal * 0.4)})`;
+          } else if (state.mp4Style === 'mono-ascii') {
+            const charIdx = Math.floor((1 - brightness) * (ASCII_RAMP.length - 1));
+            charToDraw = ASCII_RAMP[charIdx] || ' ';
+            const val = Math.round(brightness * 255);
+            colorStyle = `rgb(${val}, ${val}, ${val})`;
+          }
+
+          frameTextAcc += charToDraw;
+          ctx.fillStyle = colorStyle;
+          ctx.fillText(charToDraw, x * charW, y * charH);
+        }
+        frameTextAcc += '\n';
+      }
+
+      state.lastTextFrameString = frameTextAcc;
+    }
+
+    /* Braille 2x4 Sub-Pixel Matrix Engine for Photorealistic Detail */
+    function renderBrailleVideoFrame(v, bCols, aspect) {
+      const bRows = Math.round(bCols * aspect * 0.5);
+      const pxWidth = bCols * 2;
+      const pxHeight = bRows * 4;
+
+      const offCanvas = state.mp4OffscreenCanvas;
+      offCanvas.width = pxWidth;
+      offCanvas.height = pxHeight;
+      const offCtx = offCanvas.getContext('2d');
+      offCtx.drawImage(v, 0, 0, pxWidth, pxHeight);
+
+      const frameData = offCtx.getImageData(0, 0, pxWidth, pxHeight).data;
+
+      const charW = Math.max(6, Math.floor(1000 / bCols));
+      const charH = Math.round(charW * 1.5);
+      const displayCanvas = document.getElementById('text-video-canvas');
+      displayCanvas.width = bCols * charW;
+      displayCanvas.height = bRows * charH;
+
+      const ctx = displayCanvas.getContext('2d');
+      ctx.fillStyle = '#050811';
+      ctx.fillRect(0, 0, displayCanvas.width, displayCanvas.height);
+      ctx.font = `${charH}px "JetBrains Mono", monospace`;
+      ctx.textBaseline = 'top';
+
+      const contrast = state.mp4Contrast;
+      let frameTextAcc = '';
+
+      const dots = [
+        [0,0,0x01], [0,1,0x02], [0,2,0x04],
+        [1,0,0x08], [1,1,0x10], [1,2,0x20],
+        [0,3,0x40], [1,3,0x80]
+      ];
+
+      for (let y = 0; y < bRows; y++) {
+        for (let x = 0; x < bCols; x++) {
+          let code = 0;
+          let sumR = 0, sumG = 0, sumB = 0, activeCount = 0;
+
+          for (let d of dots) {
+            const px = x * 2 + d[0];
+            const py = y * 4 + d[1];
+            if (px < pxWidth && py < pxHeight) {
+              const idx = (py * pxWidth + px) * 4;
+              let r = frameData[idx];
+              let g = frameData[idx + 1];
+              let b = frameData[idx + 2];
+
+              r = Math.min(255, Math.max(0, (r - 128) * contrast + 128));
+              g = Math.min(255, Math.max(0, (g - 128) * contrast + 128));
+              b = Math.min(255, Math.max(0, (b - 128) * contrast + 128));
+
+              const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+              if (lum > 0.3) {
+                code |= d[2];
+                sumR += r; sumG += g; sumB += b;
+                activeCount++;
+              }
+            }
+          }
+
+          const charToDraw = String.fromCharCode(0x2800 + code);
+          frameTextAcc += charToDraw;
+
+          const avgR = activeCount ? Math.round(sumR / activeCount) : 80;
+          const avgG = activeCount ? Math.round(sumG / activeCount) : 80;
+          const avgB = activeCount ? Math.round(sumB / activeCount) : 80;
+
+          ctx.fillStyle = `rgb(${avgR},${avgG},${avgB})`;
+          ctx.fillText(charToDraw, x * charW, y * charH);
+        }
+        frameTextAcc += '\n';
+      }
+
+      state.lastTextFrameString = frameTextAcc;
+    }
+
+    /* Video Exporting Features */
+    function toggleTextVideoRecording() {
+      if (state.isRecording) {
+        stopRecordingTextVideo();
+      } else {
+        startRecordingTextVideo();
+      }
+    }
+
+    function startRecordingTextVideo() {
+      const canvas = document.getElementById('text-video-canvas');
+      const stream = canvas.captureStream(30);
+      state.recordedChunks = [];
+
+      let options = { mimeType: 'video/webm;codecs=vp9' };
+      if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+        options = { mimeType: 'video/webm' };
+      }
+
+      try {
+        state.mediaRecorder = new MediaRecorder(stream, options);
+        state.mediaRecorder.ondataavailable = e => { if (e.data.size > 0) state.recordedChunks.push(e.data); };
+        state.mediaRecorder.onstop = exportRecordedVideo;
+        state.mediaRecorder.start();
+        
+        state.isRecording = true;
+        document.getElementById('rec-badge').style.display = 'flex';
+        document.getElementById('btn-record-webm').textContent = '⏹️ Stop & Save Video';
+        showToast('🔴 Recording text video... Play video now!');
+      } catch (err) {
+        showToast('Recording error: ' + err.message);
+      }
+    }
+
+    function stopRecordingTextVideo() {
+      if (state.mediaRecorder && state.isRecording) {
+        state.mediaRecorder.stop();
+        state.isRecording = false;
+        document.getElementById('rec-badge').style.display = 'none';
+        document.getElementById('btn-record-webm').textContent = '🔴 Record Video (.webm)';
+      }
+    }
+
+    function exportRecordedVideo() {
+      const blob = new Blob(state.recordedChunks, { type: 'video/webm' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Astra_Text_Video_${Date.now()}.webm`;
+      a.click();
+      showToast('🎉 Text video exported successfully as .webm file!');
+    }
+
+    function exportCurrentTextFrame() {
+      if (!state.lastTextFrameString) return showToast('Please play or seek a video first!');
+      const blob = new Blob([state.lastTextFrameString], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `text_video_frame_${Date.now()}.txt`;
+      a.click();
+      showToast('Exported video frame as .txt file!');
+    }
+
+    /* ================= HISTORY & DASHBOARD ================= */
+
+    function addToHistory(transferId, parts) {
+      const item = {
+        id: transferId,
+        parts: parts,
+        date: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        payload: state.astraPayload
+      };
+      state.history.unshift(item);
+      if (state.history.length > 10) state.history.pop();
+      localStorage.setItem('astra_history', JSON.stringify(state.history));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('history-list');
+      if (!state.history.length) {
+        list.innerHTML = `<p style="font-size: 0.9rem; color: var(--text-muted);">No recent transfers found in local storage.</p>`;
+        return;
+      }
+      list.innerHTML = '';
+      state.history.forEach((item, idx) => {
+        const div = document.createElement('div');
+        div.className = 'glass-card';
+        div.style.padding = '12px 16px';
+        div.style.display = 'flex';
+        div.style.justifySpaceBetween = 'space-between';
+        div.style.alignItems = 'center';
+
+        div.innerHTML = `
+          <div>
+            <div style="font-weight: 700;">Transfer #${item.id}</div>
+            <div style="font-size: 0.8rem; color: var(--text-muted);">${item.parts} Parts • ${item.date}</div>
+          </div>
+          <button class="btn btn-secondary" onclick="reloadHistoryItem(${idx})">Reload QR Studio</button>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function reloadHistoryItem(idx) {
+      const item = state.history[idx];
+      state.astraPayload = item.payload;
+      switchTab('tab-encode');
+      generateQRCodes();
+    }
+
+    function clearHistory() {
+      state.history = [];
+      localStorage.removeItem('astra_history');
+      renderHistory();
+      showToast('History cleared.');
+    }
+
+    function updateDashboardStats() {
+      document.getElementById('dash-total-count').textContent = state.stats.totalConversions;
+    }
+
+    function saveSettings() {
+      state.settings.chunkSize = parseInt(document.getElementById('setting-chunk-size').value);
+      state.settings.ecc = document.getElementById('setting-ecc-level').value;
+      state.settings.beep = document.getElementById('setting-audio-beep').checked;
+      localStorage.setItem('astra_settings', JSON.stringify(state.settings));
+      showToast('Preferences updated!');
+    }
+  </script>
+</body>
+</html>
